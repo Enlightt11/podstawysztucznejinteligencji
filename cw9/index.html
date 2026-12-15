@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Symulacja Roju Boidów — PSI (Ćw. 9)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --card: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: rgba(79, 70, 229, 0.08);
+      --teal: #0d9488;
+      --rose: #e11d48;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .sidebar {
+      width: 340px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
+      z-index: 2;
+    }
+    .sidebar-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    }
+    .sidebar-header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .sidebar-header p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 9px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    button {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .radio-row {
+      display: flex;
+      gap: 6px;
+    }
+    .radio-item {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .radio-item:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-weight: 500;
+    }
+    .radio-item input { accent-color: var(--accent); }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 9px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .slider-head span:first-child { color: #334155; }
+    .slider-val {
+      color: var(--accent);
+      font-family: "Consolas", "JetBrains Mono", monospace;
+      font-weight: 700;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 5px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #334155;
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+    .check-item:last-child { margin-bottom: 0; }
+    .check-item input { accent-color: var(--accent); }
+    .preset-btn {
+      font-size: 11.5px;
+      padding: 6px 8px;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, #e9eef5 100%);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .hud-top {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+    .pill {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid var(--border-strong);
+      backdrop-filter: blur(8px);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+    .pill strong { color: var(--text); font-weight: 700; }
+    .hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      right: 16px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid var(--border-strong);
+      backdrop-filter: blur(8px);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>Symulacja Roju — Boidy</h1>
+      <p>PSI · Ćwiczenia 9 · Model sterowania rojem</p>
+    </div>
+    <div class="sidebar-body">
+      <div class="panel-card">
+        <div class="section-title">Kontrola symulacji</div>
+        <div class="btn-grid">
+          <button id="btnPause" class="primary">Pauza</button>
+          <button id="btnStep">Krok</button>
+          <button id="btnReset">Reset</button>
+        </div>
+        <div class="btn-grid-2" style="margin-top: 6px;">
+          <button id="btnRandObs">Losuj przeszkody</button>
+          <button id="btnClearObs">Usuń przeszkody</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Scenariusze</div>
+        <div class="btn-grid-2">
+          <button class="preset-btn" data-preset="default">Standard (120°)</button>
+          <button class="preset-btn" data-preset="dense">Gęsta ławica</button>
+          <button class="preset-btn" data-preset="narrow">Wąski kąt (75°)</button>
+          <button class="preset-btn" data-preset="obstacles">Tor przeszkód</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Dobór sąsiadów</div>
+        <div class="radio-group">
+          <label class="radio-item"><input type="radio" name="metric" value="radius"> Promień (odległość)</label>
+          <label class="radio-item"><input type="radio" name="metric" value="knn"> kNN (k najbliższych)</label>
+          <label class="radio-item"><input type="radio" name="metric" value="mixed" checked> Hybrydowa (promień + kNN)</label>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Warunki brzegowe</div>
+        <div class="radio-row">
+          <label class="radio-item"><input type="radio" name="boundary" value="wrap" checked> Torus (zawijanie)</label>
+          <label class="radio-item"><input type="radio" name="boundary" value="avoid"> Odbijanie od ścian</label>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Podgląd</div>
+        <label class="check-item"><input type="checkbox" id="chkDebug" checked> Zasięg widzenia (FOV) i sąsiedzi</label>
+        <label class="check-item"><input type="checkbox" id="chkTrails" checked> Trajektorie ruchu (trails)</label>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Percepcja i populacja</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Liczba boidów</span><span class="slider-val" id="valNum">110</span></div>
+          <input type="range" id="rngNum" min="15" max="260" step="5" value="110">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Promień sąsiedztwa (px)</span><span class="slider-val" id="valRadius">95</span></div>
+          <input type="range" id="rngRadius" min="25" max="240" step="5" value="95">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Sąsiedzi k (kNN)</span><span class="slider-val" id="valK">7</span></div>
+          <input type="range" id="rngK" min="1" max="25" step="1" value="7">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Kąt widzenia FOV (°)</span><span class="slider-val" id="valFov">120°</span></div>
+          <input type="range" id="rngFov" min="30" max="360" step="5" value="120">
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Wagi sił (reguły roju)</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Cohesion (spójność)</span><span class="slider-val" id="valCoh">1.0</span></div>
+          <input type="range" id="rngCoh" min="0" max="3" step="0.1" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Separation (separacja)</span><span class="slider-val" id="valSep">1.6</span></div>
+          <input type="range" id="rngSep" min="0" max="4" step="0.1" value="1.6">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Alignment (wyrównanie)</span><span class="slider-val" id="valAli">1.1</span></div>
+          <input type="range" id="rngAli" min="0" max="3" step="0.1" value="1.1">
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-title">Dynamika i limity</div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Maks. prędkość (px/s)</span><span class="slider-val" id="valMaxSpd">185</span></div>
+          <input type="range" id="rngMaxSpd" min="60" max="360" step="5" value="185">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Maks. przyspieszenie</span><span class="slider-val" id="valMaxAcc">280</span></div>
+          <input type="range" id="rngMaxAcc" min="50" max="650" step="10" value="280">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Maks. skręt (°/s)</span><span class="slider-val" id="valMaxTurn">190°</span></div>
+          <input type="range" id="rngMaxTurn" min="30" max="540" step="10" value="190">
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="canvas-wrap">
+    <canvas id="simCanvas"></canvas>
+    <div class="hud-top">
+      <div class="pill">FPS: <strong id="statFps">60</strong></div>
+      <div class="pill">Boidy: <strong id="statCount">110</strong></div>
+      <div class="pill">Polaryzacja: <strong id="statPolar">0%</strong></div>
+      <div class="pill">Śr. prędkość: <strong id="statSpeed">0</strong> px/s</div>
+      <div class="pill">Sąsiedzi #<span id="statSelId">0</span>: <strong id="statNeighbors">0</strong></div>
+    </div>
+    <div class="hud-bottom">
+      LPM: dodaj / usuń lub przeciągnij przeszkodę · PPM / Shift+LPM: wybierz boida do podglądu FOV
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const cfg = {
+      numBoids: 110,
+      metric: "mixed",
+      radius: 95,
+      kNeighbors: 7,
+      fovDeg: 120,
+      separationDist: 30,
+      obstacleDist: 58,
+      weightCohesion: 1.0,
+      weightSeparation: 1.6,
+      weightAlignment: 1.1,
+      weightObstacle: 2.9,
+      minSpeed: 75,
+      maxSpeed: 185,
+      maxAccel: 280,
+      maxTurnDeg: 190,
+      boundaryMode: "wrap",
+      trailLength: 14,
+      showDebug: true,
+      showTrails: true
+    };
+
+    let width = 900;
+    let height = 650;
+    let dpr = window.devicePixelRatio || 1;
+    let boids = [];
+    let obstacles = [];
+    let selectedId = 0;
+    let selectedNeighbors = [];
+    let running = true;
+    let draggingObstacle = null;
+    let dragMoved = false;
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function limitVec(x, y, maxLen) {
+      const len = Math.hypot(x, y);
+      if (len > maxLen && len > 1e-9) {
+        const s = maxLen / len;
+        return [x * s, y * s];
+      }
+      return [x, y];
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      width = Math.max(300, Math.floor(rect.width));
+      height = Math.max(300, Math.floor(rect.height));
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function createBoid(id) {
+      let x = 40 + Math.random() * Math.max(20, width - 80);
+      let y = 40 + Math.random() * Math.max(20, height - 80);
+      for (let t = 0; t < 20; t++) {
+        const cx = 40 + Math.random() * Math.max(20, width - 80);
+        const cy = 40 + Math.random() * Math.max(20, height - 80);
+        if (!obstacles.some(o => Math.hypot(cx - o.x, cy - o.y) < o.r + 18)) {
+          x = cx;
+          y = cy;
+          break;
+        }
+      }
+      const ang = Math.random() * Math.PI * 2;
+      const spd = cfg.minSpeed + Math.random() * Math.max(10, cfg.maxSpeed - cfg.minSpeed);
+      return {
+        id,
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        trail: []
+      };
+    }
+
+    function resetBoids() {
+      boids = [];
+      for (let i = 0; i < cfg.numBoids; i++) {
+        boids.push(createBoid(i));
+      }
+      if (selectedId >= boids.length) selectedId = 0;
+    }
+
+    function setNumBoids(n) {
+      cfg.numBoids = n;
+      if (n > boids.length) {
+        for (let i = boids.length; i < n; i++) boids.push(createBoid(i));
+      } else if (n < boids.length) {
+        boids.length = n;
+      }
+      if (selectedId >= boids.length) selectedId = 0;
+    }
+
+    function spawnDefaultObstacles() {
+      obstacles = [
+        { x: width * 0.30, y: height * 0.36, r: 30 },
+        { x: width * 0.68, y: height * 0.34, r: 34 },
+        { x: width * 0.50, y: height * 0.67, r: 32 }
+      ];
+    }
+
+    function randomizeObstacles(count = 5) {
+      obstacles = [];
+      for (let i = 0; i < count; i++) {
+        obstacles.push({
+          x: 90 + Math.random() * Math.max(40, width - 180),
+          y: 90 + Math.random() * Math.max(40, height - 180),
+          r: 22 + Math.random() * 18
+        });
+      }
+    }
+
+    function delta(x1, y1, x2, y2) {
+      let dx = x2 - x1;
+      let dy = y2 - y1;
+      if (cfg.boundaryMode === "wrap") {
+        if (dx > width * 0.5) dx -= width;
+        else if (dx < -width * 0.5) dx += width;
+        if (dy > height * 0.5) dy -= height;
+        else if (dy < -height * 0.5) dy += height;
+      }
+      return [dx, dy];
+    }
+
+    function steerTowards(boid, tx, ty) {
+      const len = Math.hypot(tx, ty);
+      if (len < 1e-6) return [0, 0];
+      const dvx = (tx / len) * cfg.maxSpeed;
+      const dvy = (ty / len) * cfg.maxSpeed;
+      return limitVec(dvx - boid.vx, dvy - boid.vy, cfg.maxAccel);
+    }
+
+    function getNeighbors(boid) {
+      const spd = Math.hypot(boid.vx, boid.vy);
+      const hx = spd > 1e-9 ? boid.vx / spd : 1;
+      const hy = spd > 1e-9 ? boid.vy / spd : 0;
+      const useFov = cfg.fovDeg < 359.9;
+      const cosHalfFov = useFov ? Math.cos((cfg.fovDeg * 0.5 * Math.PI) / 180) : -1;
+
+      const visible = [];
+      for (let i = 0; i < boids.length; i++) {
+        const other = boids[i];
+        if (other.id === boid.id) continue;
+        const [dx, dy] = delta(boid.x, boid.y, other.x, other.y);
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1e-6) continue;
+        if (useFov) {
+          const dot = (dx * hx + dy * hy) / dist;
+          if (dot < cosHalfFov) continue;
+        }
+        visible.push({ other, dist, dx, dy });
+      }
+
+      let selected;
+      if (cfg.metric === "radius") {
+        selected = visible.filter(v => v.dist <= cfg.radius);
+      } else if (cfg.metric === "knn") {
+        visible.sort((a, b) => a.dist - b.dist);
+        selected = visible.slice(0, cfg.kNeighbors);
+      } else {
+        selected = visible.filter(v => v.dist <= cfg.radius);
+        selected.sort((a, b) => a.dist - b.dist);
+        selected = selected.slice(0, cfg.kNeighbors);
+      }
+
+      return { selected, visible };
+    }
+
+    function obstacleAvoidance(boid) {
+      let ax = 0;
+      let ay = 0;
+
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        const [dx, dy] = delta(obs.x, obs.y, boid.x, boid.y);
+        const distCenter = Math.hypot(dx, dy);
+        const distSurface = distCenter - obs.r;
+        if (distSurface < cfg.obstacleDist) {
+          const nx = distCenter > 1e-6 ? dx / distCenter : 1;
+          const ny = distCenter > 1e-6 ? dy / distCenter : 0;
+          const strength = (cfg.obstacleDist - Math.max(0, distSurface)) / cfg.obstacleDist;
+          const force = cfg.maxAccel * (1.0 + 2.6 * strength * strength);
+          ax += nx * force;
+          ay += ny * force;
+        }
+      }
+
+      if (cfg.boundaryMode === "avoid") {
+        const margin = 58;
+        const turnForce = cfg.maxAccel * 1.45;
+        if (boid.x < margin) ax += turnForce * ((margin - boid.x) / margin);
+        else if (boid.x > width - margin) ax -= turnForce * ((boid.x - (width - margin)) / margin);
+        if (boid.y < margin) ay += turnForce * ((margin - boid.y) / margin);
+        else if (boid.y > height - margin) ay -= turnForce * ((boid.y - (height - margin)) / margin);
+      }
+
+      return [ax, ay];
+    }
+
+    function stepSimulation(dt) {
+      dt = clamp(dt, 0.001, 0.05);
+      const nextStates = new Array(boids.length);
+      const maxTurnRad = ((cfg.maxTurnDeg * Math.PI) / 180) * dt;
+
+      for (let i = 0; i < boids.length; i++) {
+        const b = boids[i];
+        const { selected, visible } = getNeighbors(b);
+        if (b.id === selectedId) {
+          selectedNeighbors = selected.map(s => s.other);
+        }
+
+        let cohX = 0, cohY = 0;
+        let aliX = 0, aliY = 0;
+        let sepX = 0, sepY = 0;
+
+        if (selected.length > 0) {
+          const inv = 1 / selected.length;
+          let avgDx = 0, avgDy = 0, avgVx = 0, avgVy = 0;
+          for (let j = 0; j < selected.length; j++) {
+            avgDx += selected[j].dx;
+            avgDy += selected[j].dy;
+            avgVx += selected[j].other.vx;
+            avgVy += selected[j].other.vy;
+          }
+          [cohX, cohY] = steerTowards(b, avgDx * inv, avgDy * inv);
+          [aliX, aliY] = steerTowards(b, avgVx * inv, avgVy * inv);
+        }
+
+        let repX = 0, repY = 0, sepCount = 0;
+        for (let j = 0; j < visible.length; j++) {
+          const v = visible[j];
+          if (v.dist < cfg.separationDist) {
+            const w = (cfg.separationDist - v.dist) / (v.dist * cfg.separationDist + 1e-6);
+            repX -= v.dx * w;
+            repY -= v.dy * w;
+            sepCount++;
+          }
+        }
+        if (sepCount > 0) {
+          [sepX, sepY] = steerTowards(b, repX, repY);
+        }
+
+        const [obsX, obsY] = obstacleAvoidance(b);
+
+        let totalAx =
+          cohX * cfg.weightCohesion +
+          sepX * cfg.weightSeparation +
+          aliX * cfg.weightAlignment +
+          obsX * cfg.weightObstacle;
+        let totalAy =
+          cohY * cfg.weightCohesion +
+          sepY * cfg.weightSeparation +
+          aliY * cfg.weightAlignment +
+          obsY * cfg.weightObstacle;
+
+        [totalAx, totalAy] = limitVec(totalAx, totalAy, cfg.maxAccel);
+
+        const rawVx = b.vx + totalAx * dt;
+        const rawVy = b.vy + totalAy * dt;
+
+        const oldAngle = Math.atan2(b.vy, b.vx);
+        const newAngle = Math.atan2(rawVy, rawVx);
+        let dAngle = ((newAngle - oldAngle + Math.PI) % (2 * Math.PI)) - Math.PI;
+        if (dAngle < -Math.PI) dAngle += 2 * Math.PI;
+        dAngle = clamp(dAngle, -maxTurnRad, maxTurnRad);
+
+        const finalAngle = oldAngle + dAngle;
+        const finalSpeed = clamp(Math.hypot(rawVx, rawVy), cfg.minSpeed, cfg.maxSpeed);
+        let nvx = Math.cos(finalAngle) * finalSpeed;
+        let nvy = Math.sin(finalAngle) * finalSpeed;
+        let nx = b.x + nvx * dt;
+        let ny = b.y + nvy * dt;
+
+        if (cfg.boundaryMode === "wrap") {
+          nx = ((nx % width) + width) % width;
+          ny = ((ny % height) + height) % height;
+        } else {
+          if (nx < 6) { nx = 6; nvx = Math.abs(nvx); }
+          else if (nx > width - 6) { nx = width - 6; nvx = -Math.abs(nvx); }
+          if (ny < 6) { ny = 6; nvy = Math.abs(nvy); }
+          else if (ny > height - 6) { ny = height - 6; nvy = -Math.abs(nvy); }
+        }
+
+        nextStates[i] = { nx, ny, nvx, nvy };
+      }
+
+      for (let i = 0; i < boids.length; i++) {
+        const b = boids[i];
+        const st = nextStates[i];
+        if (cfg.showTrails) {
+          if (b.trail.length > 0 && Math.hypot(st.nx - b.x, st.ny - b.y) > width * 0.4) {
+            b.trail.length = 0;
+          }
+          b.trail.push([b.x, b.y]);
+          if (b.trail.length > cfg.trailLength) b.trail.shift();
+        } else if (b.trail.length > 0) {
+          b.trail.length = 0;
+        }
+        b.x = st.nx;
+        b.y = st.ny;
+        b.vx = st.nvx;
+        b.vy = st.nvy;
+      }
+    }
+
+    function drawGrid() {
+      ctx.fillStyle = "rgba(100, 116, 139, 0.24)";
+      const step = 44;
+      for (let x = step; x < width; x += step) {
+        for (let y = step; y < height; y += step) {
+          ctx.fillRect(x, y, 1.5, 1.5);
+        }
+      }
+    }
+
+    function drawObstacles() {
+      for (let i = 0; i < obstacles.length; i++) {
+        const o = obstacles[i];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r + cfg.obstacleDist, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(79, 70, 229, 0.16)";
+        ctx.setLineDash([4, 5]);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const grad = ctx.createRadialGradient(o.x - o.r * 0.3, o.y - o.r * 0.3, 4, o.x, o.y, o.r);
+        grad.addColorStop(0, "#94a3b8");
+        grad.addColorStop(1, "#475569");
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawDebugOverlay() {
+      if (!cfg.showDebug || boids.length === 0) return;
+      const sel = boids[selectedId] || boids[0];
+      const angle = Math.atan2(sel.vy, sel.vx);
+      const fovRad = (cfg.fovDeg * Math.PI) / 180;
+      const coneR = Math.max(cfg.radius, 95);
+
+      ctx.save();
+      if (cfg.metric === "radius" || cfg.metric === "mixed") {
+        ctx.beginPath();
+        ctx.arc(sel.x, sel.y, cfg.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(79, 70, 229, 0.28)";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (cfg.fovDeg < 359.9) {
+        ctx.beginPath();
+        ctx.moveTo(sel.x, sel.y);
+        ctx.arc(sel.x, sel.y, coneR, angle - fovRad * 0.5, angle + fovRad * 0.5);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(79, 70, 229, 0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(79, 70, 229, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "rgba(13, 148, 136, 0.6)";
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      for (let i = 0; i < selectedNeighbors.length; i++) {
+        const other = selectedNeighbors[i];
+        if (Math.hypot(other.x - sel.x, other.y - sel.y) < width * 0.45) {
+          ctx.moveTo(sel.x, sel.y);
+          ctx.lineTo(other.x, other.y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBoids() {
+      const neighborSet = new Set(selectedNeighbors.map(n => n.id));
+
+      for (let i = 0; i < boids.length; i++) {
+        const b = boids[i];
+        const ang = Math.atan2(b.vy, b.vx);
+        const hue = (((ang * 180) / Math.PI) + 360) % 360;
+
+        if (cfg.showTrails && b.trail.length > 1) {
+          for (let t = 1; t < b.trail.length; t++) {
+            const alpha = (t / b.trail.length) * 0.4;
+            ctx.strokeStyle = `hsla(${hue}, 78%, 45%, ${alpha})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(b.trail[t - 1][0], b.trail[t - 1][1]);
+            ctx.lineTo(b.trail[t][0], b.trail[t][1]);
+            ctx.stroke();
+          }
+        }
+
+        let fill = `hsl(${hue}, 78%, 46%)`;
+        let size = 8.5;
+        if (cfg.showDebug && b.id === selectedId) {
+          fill = "#e11d48";
+          size = 10.5;
+        } else if (cfg.showDebug && neighborSet.has(b.id)) {
+          fill = "#0d9488";
+          size = 9.5;
+        }
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(size * 1.45, 0);
+        ctx.lineTo(-size * 0.75, size * 0.56);
+        ctx.lineTo(-size * 0.3, 0);
+        ctx.lineTo(-size * 0.75, -size * 0.56);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function updateTelemetry(fps) {
+      let sumVx = 0, sumVy = 0, sumSpd = 0;
+      for (let i = 0; i < boids.length; i++) {
+        const s = Math.hypot(boids[i].vx, boids[i].vy);
+        if (s > 1e-6) {
+          sumVx += boids[i].vx / s;
+          sumVy += boids[i].vy / s;
+        }
+        sumSpd += s;
+      }
+      const n = Math.max(1, boids.length);
+      const polarization = Math.round((Math.hypot(sumVx, sumVy) / n) * 100);
+      const avgSpeed = Math.round(sumSpd / n);
+
+      document.getElementById("statFps").textContent = Math.round(fps);
+      document.getElementById("statCount").textContent = boids.length;
+      document.getElementById("statPolar").textContent = `${polarization}%`;
+      document.getElementById("statSpeed").textContent = avgSpeed;
+      document.getElementById("statSelId").textContent = selectedId;
+      document.getElementById("statNeighbors").textContent = selectedNeighbors.length;
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      drawGrid();
+      drawObstacles();
+      drawDebugOverlay();
+      drawBoids();
+    }
+
+    let lastTime = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    let currentFps = 60;
+
+    function loop(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 0.35) {
+        currentFps = fpsFrames / fpsAccum;
+        fpsAccum = 0;
+        fpsFrames = 0;
+        updateTelemetry(currentFps);
+      }
+
+      if (running) {
+        stepSimulation(dt);
+        render();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function bindSlider(id, valId, suffix, onChange) {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      el.addEventListener("input", () => {
+        const v = parseFloat(el.value);
+        valEl.textContent = `${el.step < 1 ? v.toFixed(1) : Math.round(v)}${suffix}`;
+        onChange(v);
+      });
+    }
+
+    function setSlider(id, valId, value, suffix = "") {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      el.value = value;
+      valEl.textContent = `${el.step < 1 ? Number(value).toFixed(1) : Math.round(value)}${suffix}`;
+    }
+
+    function applyPreset(name) {
+      if (name === "default") {
+        setNumBoids(110); setSlider("rngNum", "valNum", 110);
+        cfg.radius = 95; setSlider("rngRadius", "valRadius", 95);
+        cfg.kNeighbors = 7; setSlider("rngK", "valK", 7);
+        cfg.fovDeg = 120; setSlider("rngFov", "valFov", 120, "°");
+        cfg.weightCohesion = 1.0; setSlider("rngCoh", "valCoh", 1.0);
+        cfg.weightSeparation = 1.6; setSlider("rngSep", "valSep", 1.6);
+        cfg.weightAlignment = 1.1; setSlider("rngAli", "valAli", 1.1);
+        cfg.maxSpeed = 185; setSlider("rngMaxSpd", "valMaxSpd", 185);
+        cfg.maxAccel = 280; setSlider("rngMaxAcc", "valMaxAcc", 280);
+        cfg.maxTurnDeg = 190; setSlider("rngMaxTurn", "valMaxTurn", 190, "°");
+        spawnDefaultObstacles();
+      } else if (name === "dense") {
+        setNumBoids(190); setSlider("rngNum", "valNum", 190);
+        cfg.radius = 85; setSlider("rngRadius", "valRadius", 85);
+        cfg.kNeighbors = 10; setSlider("rngK", "valK", 10);
+        cfg.fovDeg = 150; setSlider("rngFov", "valFov", 150, "°");
+        cfg.weightCohesion = 1.5; setSlider("rngCoh", "valCoh", 1.5);
+        cfg.weightSeparation = 1.4; setSlider("rngSep", "valSep", 1.4);
+        cfg.weightAlignment = 1.6; setSlider("rngAli", "valAli", 1.6);
+        cfg.maxSpeed = 210; setSlider("rngMaxSpd", "valMaxSpd", 210);
+        cfg.maxTurnDeg = 220; setSlider("rngMaxTurn", "valMaxTurn", 220, "°");
+      } else if (name === "narrow") {
+        setNumBoids(100); setSlider("rngNum", "valNum", 100);
+        cfg.radius = 125; setSlider("rngRadius", "valRadius", 125);
+        cfg.kNeighbors = 6; setSlider("rngK", "valK", 6);
+        cfg.fovDeg = 75; setSlider("rngFov", "valFov", 75, "°");
+        cfg.weightCohesion = 1.1; setSlider("rngCoh", "valCoh", 1.1);
+        cfg.weightSeparation = 1.7; setSlider("rngSep", "valSep", 1.7);
+        cfg.weightAlignment = 1.3; setSlider("rngAli", "valAli", 1.3);
+        cfg.maxTurnDeg = 160; setSlider("rngMaxTurn", "valMaxTurn", 160, "°");
+      } else if (name === "obstacles") {
+        setNumBoids(120); setSlider("rngNum", "valNum", 120);
+        cfg.fovDeg = 140; setSlider("rngFov", "valFov", 140, "°");
+        cfg.weightCohesion = 0.9; setSlider("rngCoh", "valCoh", 0.9);
+        cfg.weightSeparation = 1.8; setSlider("rngSep", "valSep", 1.8);
+        cfg.weightAlignment = 1.2; setSlider("rngAli", "valAli", 1.2);
+        randomizeObstacles(8);
+      }
+      render();
+    }
+
+    bindSlider("rngNum", "valNum", "", v => setNumBoids(Math.round(v)));
+    bindSlider("rngRadius", "valRadius", "", v => { cfg.radius = v; });
+    bindSlider("rngK", "valK", "", v => { cfg.kNeighbors = Math.round(v); });
+    bindSlider("rngFov", "valFov", "°", v => { cfg.fovDeg = v; });
+    bindSlider("rngCoh", "valCoh", "", v => { cfg.weightCohesion = v; });
+    bindSlider("rngSep", "valSep", "", v => { cfg.weightSeparation = v; });
+    bindSlider("rngAli", "valAli", "", v => { cfg.weightAlignment = v; });
+    bindSlider("rngMaxSpd", "valMaxSpd", "", v => { cfg.maxSpeed = v; });
+    bindSlider("rngMaxAcc", "valMaxAcc", "", v => { cfg.maxAccel = v; });
+    bindSlider("rngMaxTurn", "valMaxTurn", "°", v => { cfg.maxTurnDeg = v; });
+
+    document.querySelectorAll('input[name="metric"]').forEach(el => {
+      el.addEventListener("change", () => { cfg.metric = el.value; });
+    });
+    document.querySelectorAll('input[name="boundary"]').forEach(el => {
+      el.addEventListener("change", () => { cfg.boundaryMode = el.value; });
+    });
+    document.getElementById("chkDebug").addEventListener("change", e => {
+      cfg.showDebug = e.target.checked;
+      if (!running) render();
+    });
+    document.getElementById("chkTrails").addEventListener("change", e => {
+      cfg.showTrails = e.target.checked;
+      if (!running) render();
+    });
+
+    document.getElementById("btnPause").addEventListener("click", e => {
+      running = !running;
+      e.target.textContent = running ? "Pauza" : "Wznów";
+    });
+    document.getElementById("btnStep").addEventListener("click", () => {
+      if (!running) {
+        stepSimulation(1 / 60);
+        render();
+        updateTelemetry(0);
+      }
+    });
+    document.getElementById("btnReset").addEventListener("click", () => {
+      resetBoids();
+      render();
+    });
+    document.getElementById("btnRandObs").addEventListener("click", () => {
+      randomizeObstacles(5);
+      if (!running) render();
+    });
+    document.getElementById("btnClearObs").addEventListener("click", () => {
+      obstacles = [];
+      if (!running) render();
+    });
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+    });
+
+    canvas.addEventListener("contextmenu", e => e.preventDefault());
+    canvas.addEventListener("mousedown", e => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      if (e.button === 2 || e.shiftKey) {
+        if (boids.length > 0) {
+          let best = boids[0];
+          let bestD = Infinity;
+          for (let i = 0; i < boids.length; i++) {
+            const d = Math.hypot(boids[i].x - mx, boids[i].y - my);
+            if (d < bestD) { bestD = d; best = boids[i]; }
+          }
+          selectedId = best.id;
+          if (!running) render();
+        }
+        return;
+      }
+
+      if (e.button === 0) {
+        const hit = obstacles.find(o => Math.hypot(o.x - mx, o.y - my) <= o.r + 8);
+        if (hit) {
+          draggingObstacle = hit;
+          dragMoved = false;
+        } else {
+          obstacles.push({ x: mx, y: my, r: 28 });
+          if (!running) render();
+        }
+      }
+    });
+
+    canvas.addEventListener("mousemove", e => {
+      if (!draggingObstacle) return;
+      const rect = canvas.getBoundingClientRect();
+      draggingObstacle.x = e.clientX - rect.left;
+      draggingObstacle.y = e.clientY - rect.top;
+      dragMoved = true;
+      if (!running) render();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (draggingObstacle && !dragMoved) {
+        obstacles = obstacles.filter(o => o !== draggingObstacle);
+        if (!running) render();
+      }
+      draggingObstacle = null;
+    });
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      if (!running) render();
+    });
+
+    resizeCanvas();
+    spawnDefaultObstacles();
+    resetBoids();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
